@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Handwritten Digits — Retro-Tactile Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <!-- Left Sidebar: Input Pad (Top) + Prediction (Bottom) -->
+    <aside class="left-sidebar">
+      <div class="tactile-card">
+        <div class="panel-top">
+          <span class="serif-label">Input Pad</span>
+          <button class="clear-link" id="clearBtn">Clear ↺</button>
+        </div>
+        <canvas id="drawPad" width="360" height="360"></canvas>
+        <div class="hint">Draw a digit (0–9) · Press <b>C</b> to clear</div>
+      </div>
+
+      <div class="tactile-card pred-card">
+        <div class="panel-top">
+          <span class="serif-label">Prediction</span>
+          <span class="muted-tag">Softmax</span>
+        </div>
+        <div class="pred-hero">
+          <div class="pred-digit" id="predDigit">—</div>
+          <div class="pred-conf-box">
+            <div class="pred-conf-val" id="confText">0.0%</div>
+            <div class="pred-conf-lbl">confidence</div>
+          </div>
+        </div>
+        <div id="probBars"></div>
+      </div>
+    </aside>
+
+    <!-- Right Stage: Expanded Neural Network Panel -->
+    <main class="center-col">
+      <div class="active-hud" id="activeHud">0 / 32 active · 0 / 16 active</div>
+      <canvas id="netCanvas"></canvas>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

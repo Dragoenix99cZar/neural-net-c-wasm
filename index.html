@@ -2,45 +2,1120 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Handwritten Digits — Retro-Tactile Visualizer</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>Handwritten digits — Neural network / 64 → 32 → 16 → 10</title>
+  <style>
+        :root {
+            --outer-bg: #ebe5d8;
+            --frame-bg: #f6f2e9;
+            --card-bg: #fcfaf4;
+            --inset-bg: #efe9dc;
+            --ink: #3b3630;
+            --muted: #857d72;
+            --border: #4a433b;
+            --soft-border: #d5cdbd;
+            --terracotta: #d96846;
+            --teal: #578ca6;
+            --ochre: #dfa048;
+        }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html, body {
+        background: var(--outer-bg);
+        color: var(--ink);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+        user-select: none;
+      }
+
+      body {
+        padding: 12px;
+        display: flex;
+      }
+
+      /* Main Rounded Viewport Frame */
+      .app-frame {
+        background: var(--frame-bg);
+        border: 1.5px solid var(--border);
+        border-radius: 18px;
+        box-shadow: 0 3px 0 rgba(74, 67, 59, 0.14);
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-rows: 52px minmax(0, 1fr) 196px;
+        padding: 14px 22px;
+        gap: 12px;
+        overflow: hidden;
+      }
+
+      /* Top Header & Pill Controls */
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .title-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .app-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--card-bg);
+        border: 1.5px solid var(--border);
+        box-shadow: 0 2px 0 var(--soft-border);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 13px;
+      }
+
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-size: 23px;
+        font-weight: 600;
+        color: var(--ink);
+        letter-spacing: -0.01em;
+      }
+
+      .pill {
+        background: var(--card-bg);
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 0 2px 0 var(--soft-border);
+        padding: 5px 14px;
+        font-size: 11px;
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dot-live {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--terracotta);
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      button.pill-btn {
+        background: var(--card-bg);
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        box-shadow: 0 2px 0 var(--soft-border);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 5px 14px;
+        cursor: pointer;
+        transition: transform 0.06s, box-shadow 0.06s;
+      }
+
+      button.pill-btn:hover {
+        background: #ffffff;
+      }
+
+      button.pill-btn:active {
+        transform: translateY(1.5px);
+        box-shadow: 0 0.5px 0 var(--soft-border);
+      }
+
+      /* Center 3-Column Stage */
+      .main-stage {
+        display: grid;
+        grid-template-columns: 274px minmax(0, 1fr) 264px;
+        gap: 18px;
+        min-height: 0;
+        height: 100%;
+        align-items: center;
+      }
+
+      /* Tactile Cards */
+      .tactile-card {
+        background: var(--card-bg);
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 2.5px 0 var(--soft-border);
+        padding: 14px;
+      }
+
+      /* Left Input Column */
+      .left-col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .panel-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+
+      .serif-label {
+        font-family: Georgia, "Times New Roman", serif;
+        font-style: italic;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .clear-link {
+        background: var(--inset-bg);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 3px 9px;
+        cursor: pointer;
+      }
+
+      .clear-link:hover {
+        background: #e5decb;
+      }
+
+      #drawPad {
+        width: 242px;
+        height: 242px;
+        background: #f3eee3;
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        cursor: crosshair;
+        display: block;
+        touch-action: none;
+      }
+
+      .hint {
+        margin-top: 8px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      /* Center Network Stage */
+      .center-col {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        background: radial-gradient(circle at center, #fbf8f1 0%, #efe9dc 100%);
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        box-shadow: inset 0 2px 6px rgba(74, 67, 59, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .active-hud {
+        position: absolute;
+        top: 10px;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 3px 12px;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--ink);
+        pointer-events: none;
+      }
+
+      #netCanvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Right Prediction Column */
+      .right-col {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .pred-hero {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--inset-bg);
+        border: 1px solid var(--soft-border);
+        border-radius: 10px;
+        padding: 8px 14px;
+        margin-bottom: 12px;
+      }
+
+      .pred-digit {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 46px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--terracotta);
+      }
+
+      .pred-conf-box {
+        text-align: right;
+      }
+
+      .pred-conf-val {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .pred-conf-lbl {
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 14px 1fr 46px;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        margin-bottom: 6px;
+        color: var(--muted);
+      }
+
+      .bar-row.active {
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .bar-track {
+        background: var(--inset-bg);
+        border: 1px solid #dcd4c4;
+        height: 6px;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: var(--terracotta);
+        border-radius: 999px;
+        transition: width 0.08s ease-out;
+      }
+
+      /* Bottom Dock */
+      .bottom-dock {
+        display: grid;
+        grid-template-columns: 245px 1fr 225px 225px;
+        gap: 14px;
+        min-height: 0;
+      }
+
+      .dock-card {
+        background: var(--card-bg);
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 2px 0 var(--soft-border);
+        padding: 11px 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .dock-hdr {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .epoch-big {
+        font-family: Georgia, serif;
+        font-style: italic;
+        font-size: 19px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--terracotta);
+        cursor: pointer;
+      }
+
+      .my-tests {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      .test-chip {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        background: var(--inset-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 2px 5px;
+        font-size: 10px;
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .test-chip:hover {
+        background: #e3dac7;
+      }
+
+      .heatmap {
+        display: grid;
+        grid-template-columns: repeat(16, 1fr);
+        gap: 2px;
+        height: 102px;
+        background: var(--inset-bg);
+        padding: 4px;
+        border-radius: 8px;
+        border: 1px solid var(--soft-border);
+      }
+
+      .hm-cell {
+        border-radius: 2px;
+        cursor: pointer;
+      }
+
+      .hm-cell.selected {
+        outline: 2px solid var(--ink);
+        z-index: 1;
+      }
+
+      .metric-val {
+        font-family: Georgia, serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .spark-canvas {
+        width: 100%;
+        height: 76px;
+        background: var(--inset-bg);
+        border: 1px solid var(--soft-border);
+        border-radius: 8px;
+        display: block;
+      }
+
+      .round-icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border);
+        background: var(--terracotta);
+        color: #ffffff;
+        font-size: 11px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        box-shadow: 0 2px 0 var(--soft-border);
+      }
+
+  </style>
 </head>
 <body>
-  <div class="app-frame">
-    <!-- Left Sidebar: Input Pad (Top) + Prediction (Bottom) -->
-    <aside class="left-sidebar">
-      <div class="tactile-card">
-        <div class="panel-top">
-          <span class="serif-label">Input Pad</span>
-          <button class="clear-link" id="clearBtn">Clear ↺</button>
+<div class="app-frame">
+    <!-- Top Header -->
+    <header>
+      <div class="title-group">
+        <div class="app-badge">NN</div>
+        <h1>DigitPlayground</h1>
+        <div class="pill">
+          <span class="dot-live"></span>
+          <span>64 → 32 → 16 → 10 · Wasm Inference</span>
         </div>
-        <canvas id="drawPad" width="360" height="360"></canvas>
-        <div class="hint">Draw a digit (0–9) · Press <b>C</b> to clear</div>
       </div>
+      <div class="header-actions">
+        <button class="pill-btn" id="randomBtn">Sample digit</button>
+        <button class="pill-btn" id="fsBtn">Full screen</button>
+      </div>
+    </header>
 
-      <div class="tactile-card pred-card">
-        <div class="panel-top">
-          <span class="serif-label">Prediction</span>
-          <span class="muted-tag">Softmax</span>
-        </div>
-        <div class="pred-hero">
-          <div class="pred-digit" id="predDigit">—</div>
-          <div class="pred-conf-box">
-            <div class="pred-conf-val" id="confText">0.0%</div>
-            <div class="pred-conf-lbl">confidence</div>
+    <!-- Center 3-Column Stage -->
+    <div class="main-stage">
+      <!-- Left: Input Canvas -->
+      <div class="left-col">
+        <div class="tactile-card">
+          <div class="panel-top">
+            <span class="serif-label">Input Pad</span>
+            <button class="clear-link" id="clearBtn">Clear ↺</button>
           </div>
+          <canvas id="drawPad" width="300" height="300"></canvas>
+          <div class="hint">Draw a digit (0–9) · Press <b>C</b> to clear</div>
         </div>
-        <div id="probBars"></div>
       </div>
-    </aside>
 
-    <!-- Right Stage: Expanded Neural Network Panel -->
-    <main class="center-col">
-      <div class="active-hud" id="activeHud">0 / 32 active · 0 / 16 active</div>
-      <canvas id="netCanvas"></canvas>
-    </main>
+      <!-- Center: Neural Network Graph -->
+      <div class="center-col">
+        <div class="active-hud" id="activeHud">0 / 32 active · 0 / 16 active</div>
+        <canvas id="netCanvas"></canvas>
+      </div>
+
+      <!-- Right: Prediction -->
+      <div class="right-col">
+        <div class="tactile-card">
+          <div class="panel-top">
+            <span class="serif-label">Prediction</span>
+            <span style="font-size:10px;color:var(--muted);">Softmax</span>
+          </div>
+          <div class="pred-hero">
+            <div class="pred-digit" id="predDigit">—</div>
+            <div class="pred-conf-box">
+              <div class="pred-conf-val" id="confText">0.0%</div>
+              <div class="pred-conf-lbl">confidence</div>
+            </div>
+          </div>
+          <div id="probBars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Inspection Dock -->
+    <div class="bottom-dock">
+      <!-- Col 1: Training Replay & My Tests -->
+      <div class="dock-card">
+        <div>
+          <div class="dock-hdr">
+            <span>TRAINING REPLAY</span>
+            <button class="round-icon-btn" id="replayBtn">▶</button>
+          </div>
+          <div class="epoch-big" id="epochLabel">Epoch 40 / 40</div>
+          <input type="range" id="epochSlider" min="0" max="39" value="39" />
+        </div>
+        <div class="my-tests" id="myTestsStrip">
+          <span>TESTS</span>
+        </div>
+      </div>
+
+      <!-- Col 2: Output Weights 10x16 -->
+      <div class="dock-card">
+        <div class="dock-hdr">
+          <span>OUTPUT WEIGHTS (10×16)</span>
+          <span><span style="color:var(--teal)">− neg</span> / <span style="color:var(--terracotta)">+ pos</span></span>
+        </div>
+        <div class="heatmap" id="weightHeatmap"></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;">Click a cell to inspect trajectory · 2,778 params</div>
+      </div>
+
+      <!-- Col 3: Selected Weight Curve -->
+      <div class="dock-card">
+        <div class="dock-hdr">
+          <span id="selWeightTitle">W[7] → 4</span>
+          <span id="selWeightDelta" style="color:var(--muted)">Δ 0.0000</span>
+        </div>
+        <div class="metric-val" id="selWeightVal">0.00000</div>
+        <canvas id="weightSpark" class="spark-canvas" width="220" height="76"></canvas>
+      </div>
+
+      <!-- Col 4: Training Loss -->
+      <div class="dock-card">
+        <div class="dock-hdr">
+          <span>TRAINING LOSS</span>
+          <span style="color:var(--muted)">MSE</span>
+        </div>
+        <div class="metric-val" id="lossVal">0.00000</div>
+        <canvas id="lossSpark" class="spark-canvas" width="220" height="76"></canvas>
+      </div>
+    </div>
   </div>
 
-  <script src="app.js"></script>
+  <script>
+  const ARCH =[64, 32, 16, 10];
+  const HI_RES = 64;
+  const LOW_RES = 8;
+
+  let wasm = null;
+  let hiRes = new Float32Array(HI_RES * HI_RES);
+  let pixels = new Float32Array(LOW_RES * LOW_RES);
+  let drawing = false;
+  let lastPt = null;
+  let predictedDigit = 0;
+  let pulsePhase = 0;
+
+  let selectedOutRow = 4;
+  let selectedHidCol = 7;
+  let replayPlaying = false;
+
+  // Build 0-9 confidence bars
+  const probBarsEl = document.getElementById("probBars");
+  for (let d = 0; d < 10; d++) {
+    probBarsEl.innerHTML += `
+      <div class="bar-row" id="row-${d}">
+        <span>${d}</span>
+        <div class="bar-track"><div class="bar-fill" id="bar-${d}" style="width:0%"></div></div>
+        <span id="pct-${d}" style="text-align:right">&lt;0.1%</span>
+      </div>`;
+  }
+
+  // Build 10x16 output weight heatmap
+  const hmEl = document.getElementById("weightHeatmap");
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 16; c++) {
+      const cell = document.createElement("div");
+      cell.className = "hm-cell" + (r === selectedOutRow && c === selectedHidCol ? " selected" : "");
+      cell.onclick = () => {
+        document.querySelectorAll(".hm-cell").forEach(el => el.classList.remove("selected"));
+        cell.classList.add("selected");
+        selectedOutRow = r;
+        selectedHidCol = c;
+        drawSelectedWeightSpark();
+      };
+      hmEl.appendChild(cell);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. 64x64 Retro Sketch Pad & Bounding-Box 8x8 Downsampling
+  // -------------------------------------------------------------------------
+  const drawPad = document.getElementById("drawPad");
+  const pctx = drawPad.getContext("2d");
+
+  function downsampleTo8x8() {
+    let minR = HI_RES, maxR = -1, minC = HI_RES, maxC = -1;
+    for (let r = 0; r < HI_RES; r++) {
+      for (let c = 0; c < HI_RES; c++) {
+        if (hiRes[r * HI_RES + c] > 0.08) {
+          if (r < minR) minR = r;
+          if (r > maxR) maxR = r;
+          if (c < minC) minC = c;
+          if (c > maxC) maxC = c;
+        }
+      }
+    }
+    if (maxR < minR) {
+      pixels.fill(0);
+      return;
+    }
+
+    const h = maxR - minR + 1;
+    const w = maxC - minC + 1;
+    const side = Math.max(h, w) + 4;
+    const startR = (minR + maxR) * 0.5 - side * 0.5;
+    const startC = (minC + maxC) * 0.5 - side * 0.5;
+
+    for (let lr = 0; lr < LOW_RES; lr++) {
+      for (let lc = 0; lc < LOW_RES; lc++) {
+        let sum = 0;
+        for (let sr = 0; sr < 4; sr++) {
+          for (let sc = 0; sc < 4; sc++) {
+            const yr = Math.floor(startR + ((lr + (sr + 0.5) / 4) / LOW_RES) * side);
+            const xc = Math.floor(startC + ((lc + (sc + 0.5) / 4) / LOW_RES) * side);
+            if (yr >= 0 && yr < HI_RES && xc >= 0 && xc < HI_RES) {
+              sum += hiRes[yr * HI_RES + xc];
+            }
+          }
+        }
+        pixels[lr * LOW_RES + lc] = Math.min(1.0, (sum / 16) * 1.35);
+      }
+    }
+  }
+
+  function renderPad() {
+    const w = drawPad.width;
+    const h = drawPad.height;
+    pctx.fillStyle = "#f3eee3";
+    pctx.fillRect(0, 0, w, h);
+
+    // Warm graph-paper dot grid
+    const step = w / 8;
+    pctx.fillStyle = "#c9bfae";
+    for (let r = 1; r < 8; r++) {
+      for (let c = 1; c < 8; c++) {
+        pctx.fillRect(c * step - 1, r * step - 1, 2, 2);
+      }
+    }
+
+    // Charcoal-brown fountain pen ink strokes (#3b3630)
+    const cell = w / HI_RES;
+    for (let r = 0; r < HI_RES; r++) {
+      for (let c = 0; c < HI_RES; c++) {
+        const val = hiRes[r * HI_RES + c];
+        if (val > 0.01) {
+          pctx.fillStyle = `rgba(59, 54, 48, ${val})`;
+          pctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+  }
+
+  function stampBrush(gx, gy) {
+    const radius = 2.9;
+    const minR = Math.max(0, Math.floor(gy - radius));
+    const maxR = Math.min(HI_RES - 1, Math.ceil(gy + radius));
+    const minC = Math.max(0, Math.floor(gx - radius));
+    const maxC = Math.min(HI_RES - 1, Math.ceil(gx + radius));
+
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        const dist = Math.hypot(c + 0.5 - gx, r + 0.5 - gy);
+        if (dist < radius) {
+          const alpha = dist < radius * 0.65 ? 1.0 : 1.0 - (dist - radius * 0.65) / (radius * 0.35);
+          const idx = r * HI_RES + c;
+          hiRes[idx] = Math.min(1.0, Math.max(hiRes[idx], alpha));
+        }
+      }
+    }
+  }
+
+  function paintAt(e) {
+    const rect = drawPad.getBoundingClientRect();
+    const gx = ((e.clientX - rect.left) / rect.width) * HI_RES;
+    const gy = ((e.clientY - rect.top) / rect.height) * HI_RES;
+
+    if (lastPt) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(gx - lastPt.x, gy - lastPt.y) * 2));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        stampBrush(lastPt.x + (gx - lastPt.x) * t, lastPt.y + (gy - lastPt.y) * t);
+      }
+    } else {
+      stampBrush(gx, gy);
+    }
+    lastPt = { x: gx, y: gy };
+
+    downsampleTo8x8();
+    renderPad();
+    runInference();
+  }
+
+  drawPad.addEventListener("pointerdown", (e) => {
+    drawing = true;
+    lastPt = null;
+    paintAt(e);
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (drawing) paintAt(e);
+  });
+  window.addEventListener("pointerup", () => {
+    if (drawing) {
+      drawing = false;
+      lastPt = null;
+      saveMyTestChip();
+    }
+  });
+
+  function saveMyTestChip() {
+    const strip = document.getElementById("myTestsStrip");
+    const chip = document.createElement("div");
+    chip.className = "test-chip";
+    const thumb = document.createElement("canvas");
+    thumb.width = 20;
+    thumb.height = 20;
+    thumb.getContext("2d").drawImage(drawPad, 0, 0, 20, 20);
+
+    const snapshot = new Float32Array(hiRes);
+    chip.onclick = () => {
+      hiRes.set(snapshot);
+      downsampleTo8x8();
+      renderPad();
+      runInference();
+    };
+
+    const lbl = document.createElement("span");
+    lbl.textContent = `→${predictedDigit}`;
+    chip.appendChild(thumb);
+    chip.appendChild(lbl);
+
+    strip.insertBefore(chip, strip.children[1] || null);
+    while (strip.children.length > 5) strip.removeChild(strip.lastChild);
+  }
+
+  function clearPad() {
+    hiRes.fill(0);
+    pixels.fill(0);
+    lastPt = null;
+    renderPad();
+    runInference();
+  }
+
+  document.getElementById("clearBtn").onclick = clearPad;
+  document.getElementById("fsBtn").onclick = () => document.documentElement.requestFullscreen?.();
+  window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "c") clearPad();
+  });
+
+  function drawSampleDigit() {
+    clearPad();
+    const segs = [
+      [[28, 12], [14, 34]],
+      [[14, 34], [48, 34]],
+      [[34, 12], [34, 52]]
+    ];
+    for (const [p1, p2] of segs) {
+      for (let s = 0; s <= 30; s++) {
+        const t = s / 30;
+        stampBrush(p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t);
+      }
+    }
+    downsampleTo8x8();
+    renderPad();
+    runInference();
+    saveMyTestChip();
+  }
+
+  document.getElementById("randomBtn").onclick = drawSampleDigit;
+
+  // -------------------------------------------------------------------------
+  // 2. Wasm Forward Pass & Prediction Bars
+  // -------------------------------------------------------------------------
+  function runInference() {
+    if (!wasm) return;
+    const mem = new Float32Array(wasm.memory.buffer);
+    mem.set(pixels, wasm.get_input_ptr() / 4);
+    predictedDigit = wasm.predict();
+    const probsPtr = wasm.get_probs_ptr() / 4;
+
+    const topConf = mem[probsPtr + predictedDigit] * 100;
+    document.getElementById("predDigit").textContent = predictedDigit;
+    document.getElementById("confText").textContent = `${topConf.toFixed(1)}%`;
+
+    for (let d = 0; d < 10; d++) {
+      const p = mem[probsPtr + d] * 100;
+      const row = document.getElementById(`row-${d}`);
+      row.classList.toggle("active", d === predictedDigit);
+      document.getElementById(`bar-${d}`).style.width = `${p}%`;
+      document.getElementById(`pct-${d}`).textContent = p < 0.1 ? "<0.1%" : `${p.toFixed(1)}%`;
+    }
+
+    const h1Ptr = wasm.get_act_ptr(1) / 4;
+    const h2Ptr = wasm.get_act_ptr(2) / 4;
+    let act1 = 0, act2 = 0;
+    for (let i = 0; i < 32; i++) if (mem[h1Ptr + i] > 0.5) act1++;
+    for (let i = 0; i < 16; i++) if (mem[h2Ptr + i] > 0.5) act2++;
+    document.getElementById("activeHud").textContent = `${act1} / 32 active  ·  ${act2} / 16 active`;
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Bottom Dock Visuals (Terracotta/Teal Heatmap & Sparklines)
+  // -------------------------------------------------------------------------
+  function updateHeatmap(epochIdx) {
+    if (!wasm) return;
+    const mem = new Float32Array(wasm.memory.buffer);
+    const replayPtr = wasm.get_replay_ptr() / 4 + epochIdx * 160;
+    const cells = hmEl.children;
+
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 16; c++) {
+        const w = mem[replayPtr + c * 10 + r];
+        const norm = Math.tanh(w * 0.7);
+        cells[r * 16 + c].style.background = norm >= 0
+          ? `rgba(217, 104, 70, ${0.15 + 0.85 * norm})`
+          : `rgba(87, 140, 166, ${0.15 + 0.85 * -norm})`;
+      }
+    }
+    drawSelectedWeightSpark(epochIdx);
+  }
+
+  function drawSelectedWeightSpark(epochIdx = parseInt(document.getElementById("epochSlider").value, 10)) {
+    if (!wasm) return;
+    const mem = new Float32Array(wasm.memory.buffer);
+    const epochs = wasm.get_epochs();
+    const replayBase = wasm.get_replay_ptr() / 4;
+
+    const vals = [];
+    let minV = Infinity, maxV = -Infinity;
+    for (let e = 0; e < epochs; e++) {
+      const v = mem[replayBase + e * 160 + selectedHidCol * 10 + selectedOutRow];
+      vals.push(v);
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+
+    const curr = vals[epochIdx];
+    const delta = curr - vals[0];
+    document.getElementById("selWeightTitle").textContent = `W[${selectedHidCol}] → ${selectedOutRow}`;
+    document.getElementById("selWeightVal").textContent = curr.toFixed(5);
+    document.getElementById("selWeightDelta").textContent = `Δ ${delta >= 0 ? "+" : ""}${delta.toFixed(4)}`;
+
+    const can = document.getElementById("weightSpark");
+    const ctx = can.getContext("2d");
+    ctx.clearRect(0, 0, can.width, can.height);
+
+    const span = Math.max(0.01, maxV - minV);
+    ctx.strokeStyle = curr >= 0 ? "#d96846" : "#578ca6";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let e = 0; e < epochs; e++) {
+  const x = (e / (epochs - 1)) * can.width;
+  const y = can.height - 6 - ((vals[e] - minV) / span) * (can.height - 12);
+  e === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  }
+  function drawLossSpark() {
+  if (!wasm) return;
+  const mem = new Float32Array(wasm.memory.buffer);
+  const epochs = wasm.get_epochs();
+  const lossPtr = wasm.get_loss_ptr() / 4;
+  let maxL = 0.001;
+  for (let e = 0; e < epochs; e++) maxL = Math.max(maxL, mem[lossPtr + e]);
+  document.getElementById("lossVal").textContent = mem[lossPtr + epochs - 1].toFixed(5);
+  const can = document.getElementById("lossSpark");
+  const ctx = can.getContext("2d");
+  ctx.clearRect(0, 0, can.width, can.height);
+  ctx.strokeStyle = "#d96846";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let e = 0; e < epochs; e++) {
+  const x = (e / (epochs - 1)) * can.width;
+  const y = can.height - 6 - (mem[lossPtr + e] / maxL) * (can.height - 12);
+  e === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  }
+  // -------------------------------------------------------------------------
+  // 4. Center Canvas: Retro-Tactile 8x8 Matrix & Inked Network Graph
+  // -------------------------------------------------------------------------
+  const netCanvas = document.getElementById("netCanvas");
+  const nctx = netCanvas.getContext("2d");
+  function resizeNetCanvas() {
+  const rect = netCanvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  netCanvas.width = rect.width * dpr;
+  netCanvas.height = rect.height * dpr;
+  nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeNetCanvas);
+  function renderNetwork() {
+  const w = netCanvas.clientWidth;
+  const h = netCanvas.clientHeight;
+  nctx.clearRect(0, 0, w, h);
+  if (!wasm || w === 0 || h === 0) {
+  requestAnimationFrame(renderNetwork);
+  return;
+  }
+  const mem = new Float32Array(wasm.memory.buffer);
+  const gridBoxSize = Math.min(132, h * 0.36, w * 0.22);
+  const gridLeft = 18;
+  const gridTop = (h - gridBoxSize) * 0.5;
+  const layerX = [
+  gridLeft + gridBoxSize * 0.5,
+  w * 0.42,
+  w * 0.67,
+  w * 0.90
+  ];
+  const nodes = [];
+  const tileStep = gridBoxSize / 8;
+  const l0 = [];
+  for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 8; c++) {
+  l0.push({
+  x: gridLeft + (c + 0.5) * tileStep,
+  y: gridTop + (r + 0.5) * tileStep,
+  act: pixels[r * 8 + c]
+  });
+  }
+  }
+  nodes.push(l0);
+  const padY = 38;
+  for (let l = 1; l < ARCH.length; l++) {
+  const count = ARCH[l];
+  const actPtr = wasm.get_act_ptr(l) / 4;
+  const col = [];
+  for (let i = 0; i < count; i++) {
+  col.push({
+  x: layerX[l],
+  y: padY + ((i + 0.5) / count) * (h - padY * 2),
+  act: mem[actPtr + i] || 0
+  });
+  }
+  nodes.push(col);
+  }
+
+  // 1. Cubic Bezier Weight Curves (drawn FIRST so they stay behind the 8x8 grid)
+  for (let l = 0; l < ARCH.length - 1; l++) {
+    const wPtr = wasm.get_weight_ptr(l) / 4;
+    const nextCount = ARCH[l + 1];
+
+    for (let i = 0; i < ARCH[l]; i++) {
+      const a = nodes[l][i];
+      for (let j = 0; j < nextCount; j++) {
+        const weight = mem[wPtr + i * nextCount + j];
+        const absW = Math.abs(weight);
+        if (absW < (l === 0 ? 0.45 : 0.35)) continue;
+
+        const b = nodes[l + 1][j];
+        const signal = a.act * Math.min(1, absW / 1.8);
+        const alpha = 0.06 + signal * 0.65;
+        const midX = (a.x + b.x) * 0.5;
+
+        nctx.strokeStyle = weight >= 0
+          ? `rgba(217, 104, 70, ${alpha})`
+          : `rgba(87, 140, 166, ${alpha})`;
+        nctx.lineWidth = 0.7 + signal * 1.4;
+
+        nctx.beginPath();
+        nctx.moveTo(a.x, a.y);
+        nctx.bezierCurveTo(midX, a.y, midX, b.y, b.x, b.y);
+        nctx.stroke();
+
+        // Traveling tactile beads (skip drawing beads inside the 8x8 grid box)
+        if (signal > 0.32) {
+          const t = (pulsePhase + i * 0.17 + j * 0.11) % 1;
+          const inv = 1 - t;
+          const inv2 = inv * inv;
+          const inv3 = inv2 * inv;
+          const t2 = t * t;
+          const t3 = t2 * t;
+
+          const px = inv3 * a.x + 3 * inv2 * t * midX + 3 * inv * t2 * midX + t3 * b.x;
+          const py = inv3 * a.y + 3 * inv2 * t * a.y  + 3 * inv * t2 * b.y  + t3 * b.y;
+
+          if (l > 0 || px > gridLeft + gridBoxSize) {
+            nctx.fillStyle = weight >= 0 ? "#d96846" : "#578ca6";
+            nctx.beginPath();
+            nctx.arc(px, py, 2.1, 0, Math.PI * 2);
+            nctx.fill();
+          }
+        }
+      }
+    }
+  }
+
+  // 2. 8x8 Tactile Tile Grid (drawn AFTER curves so tiles remain crisp and unobstructed)
+  const tilePad = 1.5;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const val = pixels[r * 8 + c];
+      const red   = Math.round(235 - val * 176);
+      const green = Math.round(229 - val * 175);
+      const blue  = Math.round(216 - val * 168);
+      nctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+      nctx.beginPath();
+      nctx.roundRect(
+        gridLeft + c * tileStep + tilePad,
+        gridTop + r * tileStep + tilePad,
+        tileStep - tilePad * 2,
+        tileStep - tilePad * 2,
+        3
+      );
+      nctx.fill();
+      nctx.strokeStyle = "#c9bfae";
+      nctx.lineWidth = 0.8;
+      nctx.stroke();
+    }
+  }
+
+  // Inked Retro Neurons (1.5px #4a433b outline)
+  for (let l = 1; l < nodes.length; l++) {
+  const layer = nodes[l];
+  for (let idx = 0; idx < layer.length; idx++) {
+  const n = layer[idx];
+  const isWinner = (l === 3 && idx === predictedDigit);
+  const radius = l === 3 ? 6.8 : (l === 2 ? 4.8 : 3.8);
+  nctx.beginPath();
+  nctx.arc(n.x, n.y, radius, 0, Math.PI * 2);
+  if (isWinner) {
+  nctx.fillStyle = "#d96846";
+  } else if (n.act > 0.45) {
+  nctx.fillStyle = n.act > 0.75 ? "#dfa048" : "#e8be7a";
+  } else {
+  nctx.fillStyle = "#fcfaf4";
+  }
+  nctx.fill();
+  nctx.strokeStyle = "#4a433b";
+  nctx.lineWidth = 1.3;
+  nctx.stroke();
+  if (isWinner) {
+  nctx.strokeStyle = "#d96846";
+  nctx.lineWidth = 1.5;
+  nctx.beginPath();
+  nctx.arc(n.x, n.y, radius + 3.5, 0, Math.PI * 2);
+  nctx.stroke();
+  }
+  if (l === 3) {
+  nctx.fillStyle = isWinner ? "#d96846" : "#857d72";
+  nctx.font = isWinner ? "bold 11px monospace" : "11px monospace";
+  nctx.fillText(String(idx), n.x + 16, n.y + 4);
+  }
+  }
+  }
+  // Layer labels
+  nctx.fillStyle = "#857d72";
+  nctx.font = "bold 10px monospace";
+  nctx.textAlign = "center";
+  nctx.fillText("8 × 8 pixels", layerX[0], h - 10);
+  nctx.fillText("32 Hidden",    layerX[1], h - 10);
+  nctx.fillText("16 Hidden",    layerX[2], h - 10);
+  nctx.fillText("Softmax",      layerX[3], h - 10);
+  nctx.textAlign = "left";
+  pulsePhase = (pulsePhase + 0.01) % 1;
+  requestAnimationFrame(renderNetwork);
+  }
+  // -------------------------------------------------------------------------
+  // 5. Replay Slider & Boot
+  // -------------------------------------------------------------------------
+  const slider = document.getElementById("epochSlider");
+  slider.oninput = () => {
+  const ep = parseInt(slider.value, 10);
+  document.getElementById("epochLabel").textContent = `Epoch ${ep + 1} / ${parseInt(slider.max, 10) + 1}`;
+  updateHeatmap(ep);
+  };
+  document.getElementById("replayBtn").onclick = () => {
+  replayPlaying = !replayPlaying;
+  document.getElementById("replayBtn").textContent = replayPlaying ? "⏸" : "▶";
+  if (replayPlaying) {
+  let ep = 0;
+  const timer = setInterval(() => {
+  if (!replayPlaying || ep > parseInt(slider.max, 10)) {
+  replayPlaying = false;
+  document.getElementById("replayBtn").textContent = "▶";
+  clearInterval(timer);
+  return;
+  }
+  slider.value = ep;
+  slider.oninput();
+  ep++;
+  }, 70);
+  }
+  };
+  async function boot() {
+  resizeNetCanvas();
+  renderPad();
+  const { instance } = await WebAssembly.instantiateStreaming(fetch("infer.wasm"), {
+  env: { expf: Math.exp, sinf: Math.sin, cosf: Math.cos, asinf: Math.asin }
+  });
+  wasm = instance.exports;
+  wasm.init();
+  const maxEp = wasm.get_epochs();
+  slider.max = maxEp - 1;
+  slider.value = maxEp - 1;
+  document.getElementById("epochLabel").textContent = `Epoch ${maxEp} / ${maxEp}`;
+  updateHeatmap(maxEp - 1);
+  drawLossSpark();
+  drawSampleDigit();
+  requestAnimationFrame(renderNetwork);
+  }
+  boot();
+</script>
 </body>
 </html>
